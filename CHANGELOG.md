@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Added
 - `decide` command, to find out where to go next by comparing two events at a time
+- Self-contained browser app with the same functionality, in `docs/index.html`
 
 ## [1.3.0] - 2026-12-28
 ### Changed

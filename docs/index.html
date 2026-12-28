@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.events.ccc.de">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Decide where to go next at 40C3, by comparing two events at a time.">
+<title>Optimal Congress</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --bg: #f4f3ef; --card: #fff; --text: #1c1b19; --muted: #625f58; --line: #d5d2c9;
+  --accent: #0b6b57; --on-accent: #fff; --warn: #9a3412;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141513; --card: #1e201d; --text: #eceae3; --muted: #a5a399; --line: #383a35;
+    --accent: #5fd3b5; --on-accent: #0b1f1a; --warn: #fdba74;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto; padding: 16px; max-width: 1040px; background: var(--bg);
+  color: var(--text); font: 16px/1.5 system-ui, sans-serif;
+}
+h1 { font-size: 1.15rem; margin: 0; }
+h2 { font-size: 1.4rem; line-height: 1.25; margin: 0; }
+h3 { font-size: 1.1rem; line-height: 1.3; margin: 0; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+button, input, select {
+  font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 12px; min-height: 44px; max-width: 100%;
+}
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button.primary {
+  background: var(--accent); color: var(--on-accent); border-color: var(--accent);
+  font-weight: 600;
+}
+button.link {
+  background: none; border: 0; padding: 0; color: var(--accent); text-align: left;
+  text-decoration: underline;
+}
+kbd { font: .8em ui-monospace, monospace; opacity: .75; margin-left: .4em; }
+@media (hover: none) { kbd { display: none; } }
+header, .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+header { justify-content: space-between; margin-bottom: 12px; }
+.muted { color: var(--muted); font-size: .9rem; }
+.warn { color: var(--warn); }
+.filters { border-block: 1px solid var(--line); padding: 8px 0; margin-bottom: 20px; }
+.filters summary { cursor: pointer; padding: 6px 0; }
+.filters .row { align-items: end; margin: 8px 0 12px; }
+.filters label.field { display: grid; gap: 2px; font-size: .9rem; min-width: 0; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 8px; padding: 8px 12px; min-width: 0; }
+.assemblies {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0 12px; max-height: 240px; overflow-y: auto;
+}
+.assemblies label { display: flex; gap: 8px; align-items: center; min-height: 36px; overflow-wrap: anywhere; }
+.assemblies input { min-height: 0; flex: none; width: 18px; height: 18px; }
+section { margin-bottom: 28px; }
+.cards { display: grid; gap: 14px; margin: 14px 0; }
+@media (min-width: 720px) { .cards.duel { grid-template-columns: 1fr 1fr; } }
+.card {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+}
+.card > button.primary { width: 100%; margin-top: auto; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
+.description { white-space: pre-line; overflow-wrap: anywhere; margin: 0; }
+.description.clamped {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden;
+}
+.plan { list-style: none; margin: 8px 0 0; padding: 0; }
+.plan li {
+  display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;
+  border-top: 1px solid var(--line); padding: 10px 0; overflow-wrap: anywhere;
+}
+.plan li > div { min-width: 0; }
+.tag { color: var(--accent); font-weight: 700; }
+footer { border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Optimal Congress <span class="muted">40C3</span></h1>
+  <div class="row">
+    <span id="status" class="muted" role="status">Loading schedule…</span>
+    <button id="refresh">Refresh</button>
+  </div>
+</header>
+<details id="filters" class="filters">
+  <summary id="filter-summary">Filters</summary>
+  <div class="row">
+    <label class="field">Language <select id="language"></select></label>
+    <label class="field">Free from (congress time) <input id="free-from" type="datetime-local"></label>
+    <button id="clear-filters">Clear filters</button>
+  </div>
+  <fieldset>
+    <legend>Assemblies (none selected: all)</legend>
+    <div id="assemblies" class="assemblies"></div>
+  </fieldset>
+</details>
+<p id="error" class="warn" role="alert" hidden></p>
+<main>
+  <section id="step"></section>
+  <section id="plan"></section>
+</main>
+<footer class="muted">
+  <p>You are only asked about overlapping events. Every event you skip overlaps with one you
+  prefer, or was dismissed. Answers stay in this browser and are not sent anywhere.</p>
+  <button id="reset">Delete all answers</button>
+</footer>
+
+<script id="logic">
+"use strict";
+// Port of optimal_congress/decide.py. Kept in sync by test/unit/optimal_congress/test_web.py
+
+function overlap(a, b) {
+  return a.start < b.end && b.start < a.end;
+}
+
+/** What is known about the user's preferences between events. */
+class Preferences {
+  constructor(comparisons, rejected) {
+    this.rejected = new Set(rejected);
+    this.losers = new Map();
+    for (const { winner, loser } of comparisons) {
+      if (!this.losers.has(winner)) this.losers.set(winner, new Set());
+      this.losers.get(winner).add(loser);
+    }
+  }
+  /** Whether a is preferred over b, or null if this is not known. */
+  prefers(a, b) {
+    if (this.beats(a, b)) return true;
+    if (this.beats(b, a)) return false;
+    return null;
+  }
+  /** Whether a chain of comparisons leads from winner to loser. */
+  beats(winner, loser) {
+    const seen = new Set([winner]);
+    const stack = [winner];
+    while (stack.length) {
+      for (const id of this.losers.get(stack.pop()) ?? []) {
+        if (id === loser) return true;
+        if (!seen.has(id)) { seen.add(id); stack.push(id); }
+      }
+    }
+    return false;
+  }
+}
+
+/**
+ * Find the first event of the user's schedule.
+ * Returns {event}, or {favourite, rival, open} if a comparison is needed, or null.
+ */
+function findNext(events, preferences) {
+  let pool = events
+    .filter((e) => !preferences.rejected.has(e.id))
+    .sort((a, b) => a.start - b.start || a.end - b.end || (a.id < b.id ? -1 : 1));
+  let settled = null;
+  while (pool.length) {
+    // find an event that is preferred over all events it overlaps with
+    let favourite = pool[0];
+    const beaten = new Set(); // guarantees termination on circular preferences
+    for (;;) {
+      const open = [];
+      let better = null;
+      for (const rival of pool) {
+        if (rival === favourite || beaten.has(rival.id) || !overlap(favourite, rival)) continue;
+        const preferred = preferences.prefers(favourite.id, rival.id);
+        if (preferred === null) open.push(rival);
+        else if (!preferred) { better = rival; break; }
+      }
+      if (better) { beaten.add(favourite.id); favourite = better; }
+      else if (open.length) return { favourite, rival: open[0], open: open.length };
+      else break;
+    }
+    // it will be attended, but there may be time for something else before
+    settled = favourite;
+    pool = pool.filter((e) => e !== favourite && e.end <= favourite.start);
+  }
+  return settled && { event: settled };
+}
+
+/** Convert the congress API's schedule to the events used here. */
+function parseSchedule(data) {
+  const events = new Map();
+  for (const e of data.schedule.events) {
+    const start = Date.parse(e.start), end = Date.parse(e.end);
+    if (!e.guid || !e.slug || Number.isNaN(start) || Number.isNaN(end) || events.has(e.guid)) continue;
+    const d = e.description;
+    events.set(e.guid, {
+      id: e.guid, start, end, slug: e.slug,
+      name: e.title || e.slug,
+      room: e.room?.name || "",
+      assembly: e.meta?.assembly || "",
+      languages: [...new Set((e.languages ?? []).map((l) => l.split("-")[0].toLowerCase()))],
+      description: String(
+        (typeof d === "string" ? d : d && (d.en || d.de || Object.values(d)[0])) || e.abstract || ""
+      ).trim(),
+    });
+  }
+  return [...events.values()];
+}
+
+/** Derive the current state by replaying the user's answers. */
+function replay(log) {
+  const comparisons = [], rejected = new Set(), planned = new Set();
+  for (const entry of log) {
+    if (entry.type === "prefer") comparisons.push(entry);
+    else if (entry.type === "reject") for (const id of entry.ids) { rejected.add(id); planned.delete(id); }
+    else if (entry.type === "plan") planned.add(entry.id);
+    else if (entry.type === "unplan") planned.delete(entry.id);
+  }
+  return { comparisons, rejected, planned };
+}
+
+/** Events the user can still attend, next to what is already planned. */
+function attendable(events, planned, filters, now) {
+  return events.filter((e) =>
+    e.start > now && e.start >= filters.from
+    && (!filters.language || e.languages.includes(filters.language))
+    && (!filters.assemblies.length || filters.assemblies.includes(e.assembly))
+    && !planned.some((p) => p.id === e.id || overlap(p, e)));
+}
+</script>
+
+<script>
+"use strict";
+const API = "https://api.events.ccc.de/congress/2026/schedule.v2.json";
+const HUB = "https://events.ccc.de/congress/2026/hub/en/event/";
+const TIME_ZONE = "Europe/Berlin", UTC_OFFSET = "+01:00"; // the congress is in winter
+const LOG_KEY = "optimal-congress:40c3:answers", FILTER_KEY = "optimal-congress:40c3:filters";
+const MAX_AGE = 30 * 60 * 1000; // refresh cached schedule on start, when older than this
+const $ = (id) => document.getElementById(id);
+
+let events = [], fetchedAt = 0, log = [], shownKey = null, actions = {};
+let filters = { language: "", assemblies: [], from: "" };
+
+// --- storage: answers in localStorage, the (larger) schedule in IndexedDB ---
+
+function readStored(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+}
+function store(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch { showError("This browser does not allow saving. Your answers are lost when you close this page."); }
+}
+function loadStored() {
+  const storedLog = readStored(LOG_KEY, []);
+  log = Array.isArray(storedLog) ? storedLog : [];
+  filters = { language: "", assemblies: [], from: "", ...readStored(FILTER_KEY, {}) };
+}
+function scheduleStore(mode, run) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("optimal-congress", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("schedule");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction("schedule", mode);
+      const request = run(tx.objectStore("schedule"));
+      tx.oncomplete = () => { db.close(); resolve(request.result); };
+      tx.onabort = tx.onerror = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
+
+async function refresh() {
+  $("refresh").disabled = true;
+  $("status").textContent = "Loading schedule…";
+  try {
+    const response = await fetch(API, { cache: "no-cache" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const parsed = parseSchedule(await response.json());
+    if (!parsed.length) throw new Error("the schedule is empty");
+    events = parsed;
+    fetchedAt = Date.now();
+    showError("");
+    scheduleStore("readwrite", (s) => s.put({ events, fetchedAt }, "40c3")).catch(() => {});
+  } catch (error) {
+    showError(`Could not load the schedule (${error.message}). `
+      + (events.length ? "Using the saved copy, which may be outdated." : "Check your connection, then press Refresh."));
+  }
+  $("refresh").disabled = false;
+  renderAll();
+}
+
+// --- rendering ---
+
+function h(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c !== null));
+  return node;
+}
+function button(label, key, className, action) {
+  if (key) actions[key] = action;
+  return h("button", { className, onclick: action }, label, key ? h("kbd", {}, key) : null);
+}
+function showError(message) {
+  $("error").textContent = message;
+  $("error").hidden = !message;
+}
+const dayFormat = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, weekday: "short", day: "numeric" });
+const timeFormat = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" });
+const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
+const formatTime = (e) => `${dayFormat.format(e.start)}, ${timeFormat.format(e.start)}–${timeFormat.format(e.end)}`;
+function languageName(code) {
+  try { return languageNames.of(code); } catch { return code; }
+}
+function link(e, text) {
+  return h("a", { href: HUB + encodeURIComponent(e.slug), target: "_blank", rel: "noopener" }, text);
+}
+
+function card(e, action) {
+  const description = h("p", { className: "description clamped" }, e.description);
+  const more = h("button", {
+    className: "link more", ariaExpanded: "false",
+    onclick() {
+      const clamped = description.classList.toggle("clamped");
+      more.textContent = clamped ? "Show more" : "Show less";
+      more.ariaExpanded = String(!clamped);
+    },
+  }, "Show more");
+  return h("article", { className: "card" },
+    h("h3", {}, e.name),
+    h("dl", {},
+      h("dt", {}, "Time"), h("dd", {}, formatTime(e)),
+      h("dt", {}, "Room"), h("dd", {}, e.room || "not specified"),
+      h("dt", {}, "Assembly"), h("dd", {}, e.assembly || "not specified"),
+      h("dt", {}, "Language"), h("dd", {}, e.languages.map(languageName).join(", ") || "not specified")),
+    e.description ? description : null,
+    more,
+    h("div", {}, link(e, "Open in Hub")),
+    action);
+}
+
+function record(entry) {
+  log.push(entry);
+  store(LOG_KEY, log);
+  render();
+  $("step").scrollIntoView({ block: "nearest" });
+  if ($("step").getBoundingClientRect().top < 0) $("step").scrollIntoView();
+}
+function undo() {
+  if (!log.length) return;
+  log.pop();
+  store(LOG_KEY, log);
+  render();
+}
+
+function render() {
+  if (!events.length) return;
+  const now = Date.now();
+  const { comparisons, rejected, planned } = replay(log);
+  const plan = events.filter((e) => planned.has(e.id) && e.end > now).sort((a, b) => a.start - b.start);
+  const from = filters.from ? Date.parse(`${filters.from}:00${UTC_OFFSET}`) : 0;
+  const step = findNext(attendable(events, plan, { ...filters, from }, now), new Preferences(comparisons, rejected));
+
+  renderPlan(plan, now);
+  // leave cards alone if nothing changed, e.g. to keep descriptions expanded
+  const key = JSON.stringify([step, log.length, plan.map((e) => e.id)]);
+  if (key === shownKey) return;
+  shownKey = key;
+  actions = {};
+  const undoButton = button("Undo", "u", "", undo);
+  undoButton.disabled = !log.length;
+
+  if (!step) {
+    $("step").replaceChildren(
+      h("h2", {}, "Nothing left to choose from"),
+      h("p", {}, "No further upcoming events match your filters and fit your plan."),
+      undoButton);
+  } else if (step.event) {
+    const e = step.event;
+    const first = !plan.some((p) => p.start < e.start);
+    $("step").replaceChildren(
+      h("h2", {}, first ? "Go here next" : "After that, go here"),
+      h("div", { className: "cards" },
+        card(e, button("Add to plan, and plan on", "p", "primary", () => record({ type: "plan", id: e.id })))),
+      h("div", { className: "row" },
+        button("Not interested", "0", "", () => record({ type: "reject", ids: [e.id] })), undoButton));
+  } else {
+    const { favourite: a, rival: b, open } = step;
+    const choose = (winner, loser, number) => button("I prefer this", number, "primary",
+      () => record({ type: "prefer", winner: winner.id, loser: loser.id }));
+    $("step").replaceChildren(
+      h("h2", {}, "Which one do you prefer?"),
+      h("div", { className: "muted" },
+        `The first one is your favourite so far. ${open} left to compare it to.`
+        + (open > 15 ? " Too many? Filter by assembly or language, e.g. “ccc” for the main program." : "")),
+      h("div", { className: "cards duel" }, card(a, choose(a, b, "1")), card(b, choose(b, a, "2"))),
+      h("div", { className: "row" },
+        button("Not interested in either", "0", "", () => record({ type: "reject", ids: [a.id, b.id] })), undoButton));
+  }
+  for (const more of $("step").querySelectorAll(".more")) {
+    const description = more.parentElement.querySelector(".description");
+    more.hidden = !description || description.scrollHeight <= description.clientHeight;
+  }
+}
+
+function renderPlan(plan, now) {
+  if (!plan.length) { $("plan").replaceChildren(); return; }
+  const next = plan.find((e) => e.start > now);
+  $("plan").replaceChildren(
+    h("h2", {}, "Your plan"),
+    h("ul", { className: "plan" }, ...plan.map((e) => h("li", {},
+      h("div", {},
+        e.start <= now ? h("span", { className: "tag" }, "Now ") : e === next ? h("span", { className: "tag" }, "Next ") : null,
+        `${formatTime(e)} · ${e.room || "room not specified"}${e.assembly ? ` (${e.assembly})` : ""}`,
+        h("div", {}, link(e, e.name))),
+      h("button", { ariaLabel: `Remove ${e.name} from plan`, onclick: () => record({ type: "unplan", id: e.id }) }, "Remove")))));
+}
+
+function renderFilters() {
+  const count = (values) => {
+    const counts = new Map();
+    for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  };
+  // keep selected values listed, even if the schedule no longer contains them
+  const listed = (counts, selected) =>
+    [...counts, ...selected.filter((s) => s && !counts.some(([v]) => v === s)).map((s) => [s, 0])];
+  $("language").replaceChildren(h("option", { value: "" }, "Any"),
+    ...listed(count(events.flatMap((e) => e.languages)), [filters.language])
+      .map(([code, n]) => h("option", { value: code }, `${languageName(code)} (${n})`)));
+  $("language").value = filters.language;
+  $("free-from").value = filters.from;
+  $("assemblies").replaceChildren(
+    ...listed(count(events.map((e) => e.assembly)), filters.assemblies).map(([name, n]) => h("label", {},
+      h("input", { type: "checkbox", value: name, checked: filters.assemblies.includes(name) }),
+      h("span", {}, `${name} (${n})`))));
+  renderFilterSummary();
+}
+function renderFilterSummary() {
+  const active = [
+    filters.language && languageName(filters.language), filters.assemblies.join(", "),
+    filters.from && `from ${filters.from.replace("T", " ")}`,
+  ].filter(Boolean);
+  $("filter-summary").textContent = `Filters: ${active.join(" · ") || "none"}`;
+}
+function filtersChanged() {
+  filters = {
+    language: $("language").value, from: $("free-from").value,
+    assemblies: [...$("assemblies").querySelectorAll("input:checked")].map((i) => i.value),
+  };
+  store(FILTER_KEY, filters);
+  renderFilterSummary();
+  render();
+}
+function renderAll() {
+  if (events.length) {
+    $("status").textContent = `${events.length} events, updated ${dayFormat.format(fetchedAt)}, ${timeFormat.format(fetchedAt)}`;
+  } else $("status").textContent = "No schedule";
+  renderFilters();
+  render();
+}
+
+// --- start ---
+
+$("refresh").onclick = refresh;
+$("filters").onchange = filtersChanged;
+$("clear-filters").onclick = () => {
+  filters = { language: "", assemblies: [], from: "" };
+  store(FILTER_KEY, filters);
+  renderFilters();
+  render();
+};
+$("reset").onclick = () => {
+  if (!confirm("Delete all your answers and your plan? This cannot be undone.")) return;
+  log = [];
+  store(LOG_KEY, log);
+  render();
+};
+document.addEventListener("keydown", (event) => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.closest?.("input, select")) return;
+  actions[event.key.toLowerCase()]?.();
+});
+// answers given in another tab
+window.addEventListener("storage", () => { loadStored(); renderAll(); });
+// skip events once they start
+setInterval(render, 30 * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+
+(async () => {
+  loadStored();
+  try {
+    const saved = await scheduleStore("readonly", (s) => s.get("40c3"));
+    if (saved) { events = saved.events; fetchedAt = saved.fetchedAt; renderAll(); }
+  } catch { /* no saved schedule */ }
+  if (Date.now() - fetchedAt > MAX_AGE) refresh();
+})();
+</script>
+</body>
+</html>

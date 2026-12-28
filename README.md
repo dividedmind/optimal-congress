@@ -53,6 +53,15 @@ $ optimal-congress -h
 ╰──────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
+## Browser app
+
+[`docs/index.html`](docs/index.html) is a self-contained version of the `decide` command
+(see below). Download it and open it in a browser, or serve it with GitHub Pages: under
+*Settings > Pages*, choose *Deploy from a branch*, and the `/docs` folder.
+
+It loads the schedule from the congress API, and keeps a copy for when you are offline.
+Answers and plan are stored in the browser, and are not shared with the command line tool.
+
 ## Quick start: where do I go next?
 
 Rating every event upfront takes a while. Instead, compare two events at a time:
