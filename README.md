@@ -42,6 +42,7 @@ $ optimal-congress -h
 ╰──────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────╮
 │ fetch                  Fetch events and rooms from API, and update local cache.      │
+│ decide                 Decide where to go next, by comparing two events at a time.   │
 │ rate                   Interactively rate those events that have not been rated yet. │
 │ ratings                List all latest ratings.                                      │
 │ optimize               Optimize the schedule based on ratings.                       │
@@ -51,6 +52,30 @@ $ optimal-congress -h
 │ version                Print version and exit.                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────╯
 ```
+
+## Quick start: where do I go next?
+
+Rating every event upfront takes a while. Instead, compare two events at a time:
+
+```
+$ optimal-congress fetch
+$ optimal-congress decide
+```
+
+`decide` goes through upcoming events chronologically, and only asks for the comparisons
+needed to settle your next event:
+
+- Your current favourite is `[1]`, a conflicting event is `[2]`. Answer `0` to never see
+  either of them again, or `u` to undo.
+- Once the next event is settled, exit, or press `p` to plan what comes after it.
+- Exit at any time to see your favourite so far. Answers are saved, so you can come back
+  whenever you want to know what is next. Events that have already started are skipped.
+- Use `--from 15:30` if you are busy until then, and `--language en` to filter by language.
+
+Unlike `optimize`, which maximizes the sum of ratings, `decide` builds a schedule in which
+every skipped event overlaps with a scheduled event that you prefer (or was dismissed).
+It never trades a favourite for two lesser events. Existing ratings are used where
+available, to avoid asking.
 
 ## Example Workflow
 

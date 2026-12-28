@@ -152,6 +152,17 @@ class Rating(BaseModel):
         frozen = True  # instances immutable and hashable
 
 
+class Comparison(BaseModel):
+    """The user's preference between two events."""
+
+    winner_id: UUID
+    loser_id: UUID
+    timestamp: datetime = Field(default_factory=datetime.now)
+
+    class Config:
+        frozen = True  # instances immutable and hashable
+
+
 class EventRating(BaseModel):
     """A container class for a rating and its associated event."""
 

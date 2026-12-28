@@ -1,13 +1,15 @@
 """IO operations on local cache."""
 
 import json
+from pathlib import Path
 
 from optimal_congress.config import (
+    DIR_COMPARISONS_CACHE,
     DIR_EVENTS_CACHE,
     DIR_RATINGS_CACHE,
     DIR_ROOMS_CACHE,
 )
-from optimal_congress.schema import Event, Rating, Room
+from optimal_congress.schema import Comparison, Event, Rating, Room
 
 
 def save_events(
@@ -67,11 +69,47 @@ def save_rating(rating: Rating) -> None:
     DIR_RATINGS_CACHE.mkdir(parents=True, exist_ok=True)
 
     # save ratings
-    with open(
-        DIR_RATINGS_CACHE / f"rating_{rating.event_id}_{rating.timestamp}.json",
-        "w",
-    ) as f:
+    with open(_rating_path(rating), "w") as f:
         f.write(rating.model_dump_json())
+
+
+def delete_rating(rating: Rating) -> None:
+    """Delete single rating from cache. Earlier ratings of the event are kept."""
+    _rating_path(rating).unlink(missing_ok=True)
+
+
+def _rating_path(rating: Rating) -> Path:
+    """Return the path of a cached rating."""
+    return DIR_RATINGS_CACHE / f"rating_{rating.event_id}_{rating.timestamp}.json"
+
+
+def save_comparison(comparison: Comparison) -> None:
+    """Save single new comparison to cache."""
+    # create comparisons directory if it doesn't exist
+    DIR_COMPARISONS_CACHE.mkdir(parents=True, exist_ok=True)
+
+    with open(_comparison_path(comparison), "w") as f:
+        f.write(comparison.model_dump_json())
+
+
+def delete_comparison(comparison: Comparison) -> None:
+    """Delete single comparison from cache."""
+    _comparison_path(comparison).unlink(missing_ok=True)
+
+
+def _comparison_path(comparison: Comparison) -> Path:
+    """Return the path of a cached comparison."""
+    return DIR_COMPARISONS_CACHE / (
+        f"comparison_{comparison.winner_id}_{comparison.loser_id}.json"
+    )
+
+
+def load_comparisons() -> set[Comparison]:
+    """Load all comparisons from disk."""
+    return {
+        Comparison(**json.loads(file.read_text()))
+        for file in DIR_COMPARISONS_CACHE.glob("*.json")
+    }
 
 
 def load_events(exit_if_empty: bool) -> set[Event]:

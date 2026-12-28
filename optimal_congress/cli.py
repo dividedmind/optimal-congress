@@ -3,8 +3,10 @@
 # %%
 import logging
 import os
+from datetime import datetime, timedelta
 from importlib import metadata
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import typer
@@ -12,8 +14,10 @@ from rich.console import Console
 from rich.table import Table
 from typing_extensions import Annotated
 
+from optimal_congress.decide import enquire_next_events
 from optimal_congress.io.api import fetch_events, fetch_rooms
 from optimal_congress.io.cache import (
+    load_comparisons,
     load_events,
     load_ratings,
     load_rooms,
@@ -28,7 +32,9 @@ from optimal_congress.ratings import (
     filter_unrated_events,
     join_events_with_ratings,
 )
-from optimal_congress.schema import EventLanguage, Rating, RatingsExport, Room
+from optimal_congress.schema import Event, EventLanguage, Rating, RatingsExport, Room
+
+TZ_CONGRESS = ZoneInfo("Europe/Berlin")
 
 # deactivate color for rich/colorama
 os.environ["NO_COLOR"] = "1"
@@ -101,6 +107,87 @@ def fetch(
     print("Done.")
 
 
+def validate_language(language: str | None) -> None:
+    """Raise an error, if a language filter is not a known language code."""
+    if language is not None and language not in EventLanguage.__args__:  # type: ignore
+        raise typer.BadParameter(
+            f"Invalid language code: {language}. "
+            f"Should be one of {list(EventLanguage.__args__)}.",  # type: ignore
+        )
+
+
+def filter_events_by_language(events: set[Event], language: str) -> set[Event]:
+    """Return events that are held in given language."""
+    return {
+        event
+        for event in events
+        if event.language is not None and language in event.language
+    }
+
+
+@app.command()
+def decide(
+    language: str | None = typer.Option(
+        None,
+        "-l",
+        "--language",
+        help="Only consider events in this language (providing as 2-letter code).",
+    ),
+    free_from: datetime | None = typer.Option(
+        None,
+        "-f",
+        "--from",
+        formats=["%H:%M", "%Y-%m-%d %H:%M"],
+        help="Only consider events starting from this time, e.g. when your current "
+        "talk ends. Defaults to now.",
+    ),
+) -> None:
+    """Decide where to go next, by comparing two events at a time.
+
+    Only asks for comparisons needed to settle your next event, and remembers them.
+    Events that have already started are skipped, so come back whenever you like.
+
+    Example:
+    optimal-congress decide --from 15:30
+    """
+    validate_language(language)
+
+    print("loading events, ratings, and rooms from cache...")
+    events = load_events(exit_if_empty=True)
+    if language is not None:
+        events = filter_events_by_language(events, language)
+
+    enquire_next_events(
+        events=events,
+        rooms=load_rooms(exit_if_empty=False),
+        ratings=load_ratings(exit_if_empty=False),
+        comparisons=load_comparisons(),
+        free_from=resolve_free_from(free_from, now=get_now()),
+        get_now=get_now,
+    )
+
+
+def get_now() -> datetime:
+    """Return the current time at the congress."""
+    return datetime.now(tz=TZ_CONGRESS)
+
+
+def resolve_free_from(value: datetime | None, now: datetime) -> datetime:
+    """Convert the user's input to a point in time, at the congress' timezone.
+
+    A time without a date (parsed to the year 1900) refers to its next occurrence.
+    """
+    if value is None:
+        return now
+    if value.year != 1900:
+        return value.replace(tzinfo=TZ_CONGRESS)
+    result = now.replace(hour=value.hour, minute=value.minute, second=0, microsecond=0)
+    # tolerate the current minute
+    if result <= now - timedelta(minutes=1):
+        result += timedelta(days=1)
+    return result
+
+
 @app.command()
 def rate(
     language: str | None = typer.Option(
@@ -115,12 +202,7 @@ def rate(
     Example:
     optimal-congress rate --language en
     """
-    # validate input
-    if language is not None and language not in EventLanguage.__args__:  # type: ignore
-        raise typer.BadParameter(
-            f"Invalid language code: {language}. "
-            f"Should be one of {list(EventLanguage.__args__)}.",  # type: ignore
-        )
+    validate_language(language)
 
     print("loading events and ratings from cache...")
     events = load_events(exit_if_empty=True)
@@ -139,12 +221,7 @@ def rate(
 
     # keep only events with relevant language
     if language is not None:
-        unrated_events = {
-            event
-            for event in unrated_events
-            if event.language is not None
-            if language in event.language
-        }
+        unrated_events = filter_events_by_language(unrated_events, language)
         if len(unrated_events) == 0:
             print(f"\nNo unrated events in chosen language '{language}'. Exiting.")
             exit()
