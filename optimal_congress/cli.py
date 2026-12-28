@@ -125,6 +125,20 @@ def filter_events_by_language(events: set[Event], language: str) -> set[Event]:
     }
 
 
+def filter_events_by_assemblies(
+    events: set[Event], assemblies: list[str]
+) -> set[Event]:
+    """Return events by given assemblies. Raise an error, if one has no events."""
+    known_assemblies = {event.assembly for event in events}
+    for assembly in assemblies:
+        if assembly not in known_assemblies:
+            raise typer.BadParameter(
+                f"No events by assembly '{assembly}'. "
+                f"Should be one of {sorted(known_assemblies)}."
+            )
+    return {event for event in events if event.assembly in assemblies}
+
+
 @app.command()
 def decide(
     language: str | None = typer.Option(
@@ -132,6 +146,13 @@ def decide(
         "-l",
         "--language",
         help="Only consider events in this language (providing as 2-letter code).",
+    ),
+    assembly: list[str] = typer.Option(
+        [],
+        "-a",
+        "--assembly",
+        help="Only consider events by this assembly, e.g. 'ccc' for the main program. "
+        "Can be repeated.",
     ),
     free_from: datetime | None = typer.Option(
         None,
@@ -148,7 +169,7 @@ def decide(
     Events that have already started are skipped, so come back whenever you like.
 
     Example:
-    optimal-congress decide --from 15:30
+    optimal-congress decide --assembly ccc --from 15:30
     """
     validate_language(language)
 
@@ -156,6 +177,8 @@ def decide(
     events = load_events(exit_if_empty=True)
     if language is not None:
         events = filter_events_by_language(events, language)
+    if assembly:
+        events = filter_events_by_assemblies(events, assembly)
 
     enquire_next_events(
         events=events,

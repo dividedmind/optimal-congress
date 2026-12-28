@@ -70,7 +70,10 @@ needed to settle your next event:
 - Once the next event is settled, exit, or press `p` to plan what comes after it.
 - Exit at any time to see your favourite so far. Answers are saved, so you can come back
   whenever you want to know what is next. Events that have already started are skipped.
-- Use `--from 15:30` if you are busy until then, and `--language en` to filter by language.
+- Use `--from 15:30` if you are busy until then.
+- With dozens of parallel events, settling the next one can take many comparisons. Narrow
+  them down with `--language en` and `--assembly ccc` (the main program). `--assembly` can
+  be repeated.
 
 Unlike `optimize`, which maximizes the sum of ratings, `decide` builds a schedule in which
 every skipped event overlaps with a scheduled event that you prefer (or was dismissed).

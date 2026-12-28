@@ -6,8 +6,13 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+import typer
 
-from optimal_congress.cli import TZ_CONGRESS, resolve_free_from
+from optimal_congress.cli import (
+    TZ_CONGRESS,
+    filter_events_by_assemblies,
+    resolve_free_from,
+)
 from optimal_congress.decide import (
     Duel,
     Preferences,
@@ -184,6 +189,14 @@ def test_session_undo_restores_plan(monkeypatch: pytest.MonkeyPatch) -> None:
     # the undone comparison was made before A was planned
     assert run(monkeypatch, {A, B}, ["1", "u", "2", ""]) == [B]
     assert len(cache.load_comparisons()) == 1
+
+
+def test_filter_events_by_assemblies() -> None:
+    ccc = A.model_copy(update={"assembly": "ccc"})
+    sos = B.model_copy(update={"assembly": "sos"})
+    assert filter_events_by_assemblies({ccc, sos, C}, ["ccc", "sos"]) == {ccc, sos}
+    with pytest.raises(typer.BadParameter):
+        filter_events_by_assemblies({ccc, sos}, ["foo"])
 
 
 def test_resolve_free_from() -> None:
