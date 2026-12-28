@@ -16,9 +16,11 @@ from optimal_congress.cli import (
 from optimal_congress.decide import (
     Duel,
     Preferences,
+    describe_event,
     enquire_next_events,
     filter_attendable_events,
     find_next,
+    format_event_line,
 )
 from optimal_congress.io import cache
 from optimal_congress.schema import Comparison, Event, Rating, events_overlap
@@ -189,6 +191,16 @@ def test_session_undo_restores_plan(monkeypatch: pytest.MonkeyPatch) -> None:
     # the undone comparison was made before A was planned
     assert run(monkeypatch, {A, B}, ["1", "u", "2", ""]) == [B]
     assert len(cache.load_comparisons()) == 1
+
+
+def test_event_overview_shows_room_and_assembly() -> None:
+    room_id = UUID(int=99)
+    event = A.model_copy(update={"assembly": "ccc", "room": room_id})
+    room_names = {room_id: "Saal 1"}
+    assert "\nRoom: Saal 1\nAssembly: ccc\n" in describe_event(event, room_names)
+    assert "10:00-11:00 Saal 1 (ccc): event 1" in format_event_line(event, room_names)
+    # neither is known
+    assert "\nRoom: not specified\nAssembly: not specified\n" in describe_event(A, {})
 
 
 def test_filter_events_by_assemblies() -> None:

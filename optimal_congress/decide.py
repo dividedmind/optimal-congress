@@ -268,17 +268,24 @@ def _ask(prompt: str, valid_answers: set[str]) -> str:
             return answer
 
 
-def _format_time_and_room(event: Event, room_names: dict[UUID, str]) -> str:
-    """Return time and room of an event."""
+def _format_time(event: Event) -> str:
+    """Return start and end time of an event."""
     start = event.schedule_start.strftime("%a %d %H:%M")
     end = event.schedule_end.strftime("%H:%M")
-    room_name = room_names.get(event.room, "") if event.room else ""
-    return f"{start}-{end} {room_name}".strip()
+    return f"{start}-{end}"
+
+
+def _get_room_name(event: Event, room_names: dict[UUID, str]) -> str:
+    """Return the room name of an event, or an empty string if it is not known."""
+    return room_names.get(event.room, "") if event.room else ""
 
 
 def format_event_line(event: Event, room_names: dict[UUID, str]) -> str:
     """Return a one-line summary of an event."""
-    return f"- {_format_time_and_room(event, room_names)}: {event.name} ({event.url})"
+    assembly = f"({event.assembly})" if event.assembly else ""
+    parts = [_format_time(event), _get_room_name(event, room_names), assembly]
+    place_and_time = " ".join(part for part in parts if part)
+    return f"- {place_and_time}: {event.name} ({event.url})"
 
 
 def describe_event(event: Event, room_names: dict[UUID, str]) -> str:
@@ -289,7 +296,9 @@ def describe_event(event: Event, room_names: dict[UUID, str]) -> str:
     languages = f" ({', '.join(event.language)})" if event.language else ""
     parts = [
         f"{event.name}{languages}",
-        _format_time_and_room(event, room_names),
+        _format_time(event),
+        f"Room: {_get_room_name(event, room_names) or 'not specified'}",
+        f"Assembly: {event.assembly or 'not specified'}",
         description,
         event.url,
     ]
