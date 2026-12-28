@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-28
+### Changed
+- Adapted to 2026's 40c3 congress
+- Supported fetching events and rooms from 40c3 schedule API (v2)
+- Expanded language support for 40c3 events with language code normalization
+
 ## [1.2.0] - 2024-12-26
 ### Added
 - Support for installation on nix systems

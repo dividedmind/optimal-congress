@@ -3,9 +3,10 @@
 from pathlib import Path
 
 # URLS
-API_EVENTS = "https://api.events.ccc.de/congress/2024/events"
-API_ROOMS = "https://api.events.ccc.de/congress/2024/rooms"
-HUB_EVENT_ROUTE = "https://events.ccc.de/congress/2024/hub/en/event"
+API_EVENTS = "https://api.events.ccc.de/congress/2026/events"
+API_ROOMS = "https://api.events.ccc.de/congress/2026/rooms"
+API_SCHEDULE = "https://api.events.ccc.de/congress/2026/schedule.v2.json"
+HUB_EVENT_ROUTE = "https://events.ccc.de/congress/2026/hub/en/event"
 
 # folder to store serialized ratings
 DIR_RATINGS_CACHE = Path.home() / ".cache/congress_optimizer/ratings"

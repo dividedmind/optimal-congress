@@ -1,7 +1,7 @@
 """Model definitions."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, get_args
 from uuid import UUID
 
 import pandera as pa
@@ -11,7 +11,29 @@ from typing_extensions import Literal
 from optimal_congress.config import HUB_EVENT_ROUTE
 
 # languages to accept for events
-EventLanguage = Literal["de", "en"]
+EventLanguage = Literal[
+    "ar",
+    "da",
+    "de",
+    "en",
+    "eo",
+    "es",
+    "fr",
+    "gsg",
+    "gsw",
+    "id",
+    "ils",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pt",
+    "ru",
+    "sl",
+    "uk",
+    "vi",
+    "zh",
+]
 
 
 class Room(BaseModel):
@@ -26,7 +48,7 @@ class Room(BaseModel):
 
 
 def parse_language(
-    value: list[EventLanguage] | str | None,
+    value: list[str] | str | None,
 ) -> list[EventLanguage] | None:
     """Parse a language value to the expected list of languages.
 
@@ -35,13 +57,37 @@ def parse_language(
     Returns:
         The parsed list of languages, or None.
     """
+    if value is None:
+        return None
+    raw_list: list[str]
     match value:
-        case None:
-            return None
         case list():
-            return value
+            raw_list = value
         case str():
-            return [i.strip() for i in value.split(",")]  # type: ignore
+            raw_list = [i.strip() for i in value.split(",")]
+        case _:
+            return None
+
+    valid_languages = set(get_args(EventLanguage))
+    normalized: list[EventLanguage] = []
+    for item in raw_list:
+        clean = item.split("-")[0].strip().lower()
+        if clean in valid_languages and clean not in normalized:
+            normalized.append(clean)  # type: ignore
+    return normalized if normalized else None
+
+
+def parse_description(value: dict[str, str] | str | None) -> str:
+    """Parse description from string, dict, or None."""
+    if value is None:
+        return ""
+    if isinstance(value, dict):
+        return (
+            value.get("en")
+            or value.get("de")
+            or (next(iter(value.values())) if value else "")
+        )
+    return str(value)
 
 
 class Event(BaseModel):
@@ -57,7 +103,10 @@ class Event(BaseModel):
         list[EventLanguage] | None,
         BeforeValidator(parse_language),
     ] = Field(default=None)
-    description: str
+    description: Annotated[
+        str,
+        BeforeValidator(parse_description),
+    ] = Field(default="")
     schedule_start: datetime
     schedule_end: datetime
 

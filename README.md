@@ -5,7 +5,7 @@
 [![Pytest](https://github.com/top-on/optimal-congress/actions/workflows/pytest.yml/badge.svg)](https://github.com/top-on/optimal-congress/actions/workflows/pytest.yml)
 [![pre-commit](https://github.com/top-on/optimal-congress/actions/workflows/pre-commit.yml/badge.svg)](https://github.com/top-on/optimal-congress/actions/workflows/pre-commit.yml)
 
-Command Line Interface to find an optimal, personal schedule for the [38c3 congress](https://events.ccc.de/congress/2024/infos/).
+Command Line Interface to find an optimal, personal schedule for the [40c3 congress](https://events.ccc.de/congress/2026/infos/).
 
 ## Optimization logic
 
@@ -34,7 +34,7 @@ $ optimal-congress -h
 
  Usage: optimal-congress [OPTIONS] COMMAND [ARGS]...
 
- Optimize your personal schedule for the 38c3.
+ Optimize your personal schedule for the 40c3.
 
 ╭─ Options ────────────────────────────────────────────────────────────────────────────╮
 │ --verbose  -v        Include debug messages in output.                               │

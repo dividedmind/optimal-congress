@@ -177,6 +177,8 @@ def test_parse_language():
     assert parse_language("de") == ["de"]
     assert parse_language("de, en") == ["de", "en"]
     assert parse_language(["en", "de"]) == ["en", "de"]
+    assert parse_language(["de-DE"]) == ["de"]
+    assert parse_language("es-VE, en") == ["es", "en"]
 
 
 @pytest.mark.parametrize(
@@ -186,6 +188,8 @@ def test_parse_language():
         ("de", ["de"]),
         ("de, en", ["de", "en"]),
         (["en", "de"], ["en", "de"]),
+        (["de-DE"], ["de"]),
+        ("es-VE, pt-PT", ["es", "pt"]),
     ],
 )
 def test_event_parse_language(
@@ -207,3 +211,32 @@ def test_event_parse_language(
     )
 
     assert event.language == expected
+
+
+@pytest.mark.parametrize(
+    "description_input, expected",
+    [
+        (None, ""),
+        ("simple description", "simple description"),
+        ({"en": "english", "de": "german"}, "english"),
+        ({"de": "german"}, "german"),
+    ],
+)
+def test_event_parse_description(
+    description_input: dict[str, str] | str | None,
+    expected: str,
+):
+    """Test instantiation of event with dictionary or None description."""
+    event = Event(
+        id=uuid4(),
+        name="foo",
+        slug="foo",
+        track="foo",
+        assembly="foo",
+        room=None,
+        description=description_input,  # type: ignore
+        schedule_start=datetime(2023, 12, 27, 12, tzinfo=TZ_DE),
+        schedule_end=datetime(2023, 12, 27, 14, tzinfo=TZ_DE),
+    )
+
+    assert event.description == expected
